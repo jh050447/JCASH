@@ -31,6 +31,13 @@
 
 Todas las llamadas pasan por el Cloudflare Worker `jcahs-proxy.jh050447.workers.dev` para evitar CORS y proteger API keys.
 
+### Seguridad del Worker
+
+- Todas las rutas exigen la cabecera `X-JCAHS-Key` (salvo el webhook de Telegram, que usa su propio secreto); `js/core/auth.js` la añade y pide la clave una vez por navegador.
+- El proxy solo llega a los sitios de `HOSTS_PERMITIDOS` (`worker-proxy.js`). Una API nueva se agrega ahí primero.
+- **Nunca escribir claves en el código**: el repositorio es público. Van como *Secrets* en Cloudflare:
+  `ACCESS_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `OWM_KEY`, `ODDS_KEY`, `APISPORTS_KEY`, `FD_KEY`, `ODDSPAPI_KEY`, `ODDS_API_IO_KEY`, `FINNHUB_KEY`, `ALPHAVANTAGE_KEY`, `GROQ_KEY`, `TAVILY_KEY`, `TSFM_API_KEY`.
+
 ---
 
 ## Arquitectura

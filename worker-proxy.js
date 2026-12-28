@@ -17,23 +17,15 @@
  *   respaldo client-side vive en crypto.html (resolverPolymarketPendientes).
  *
  * Rutas query string (legado):
- *   /?url=https://api.example.com/data             (generic proxy)
- *   /?url=...&provider=yahoo                        (Yahoo with browser headers)
- *   /?url=...&api=sportsapi                         (API-Sports)
- *   /?url=...&api=footballdata                      (Football-Data.org)
- *   /?url=...&api=owm                               (OpenWeatherMap)
- *   /?url=...&api=odds                              (The Odds API)
- *   /?url=...&api=gemini                            (Gemini)
- *   /?url=...&api=groq                              (Groq)
- *   /?url=...&api=tavily                            (Tavily)
- *   /?url=...&api=oddspapi                          (OddsPapi)
- *   /?url=...&api=oddsapio                          (odds-api.io)
- *   /?url=...&api=rapidapi&host=...                 (RapidAPI)
- *   /?url=...&api=finnhub                           (Finnhub)
- *   /?url=...&api=alphavantage                      (Alpha Vantage)
- *   /?telegram=1&chat_id=XXXXX&text=[encoded]       (Telegram simple — legado)
+ *   /?url=https://...     Proxy SOLO hacia los hosts de HOSTS_PERMITIDOS.
+ *                         La API key se elige por host; &api= se ignora.
+ *   /?telegram=1&text=... Mensaje Telegram simple (siempre al chat propio)
  *
- * Secrets en Cloudflare env vars: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID,
+ * SEGURIDAD: todas las rutas exigen la cabecera X-JCAHS-Key = secret ACCESS_TOKEN,
+ * salvo /telegram/webhook, que exige el secret TELEGRAM_WEBHOOK_SECRET (el
+ * secret_token de setWebhook). Si falta el secret, la ruta queda cerrada.
+ *
+ * Secrets en Cloudflare env vars: ACCESS_TOKEN, TELEGRAM_WEBHOOK_SECRET, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID,
  * FINNHUB_KEY, ALPHAVANTAGE_KEY, y los demás API keys.
  * KV binding: JCAHS_KV (configurar en wrangler.proxy.toml + dashboard)
  */
@@ -41,18 +33,53 @@
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin':  '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+  'Access-Control-Allow-Headers': 'Content-Type, X-JCAHS-Key',
 };
 
-const YAHOO_HEADERS = {
-  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-  'Accept': 'application/json, text/plain, */*',
-  'Accept-Language': 'en-US,en;q=0.9',
-  'Accept-Encoding': 'gzip, deflate, br',
-  'Origin': 'https://finance.yahoo.com',
-  'Referer': 'https://finance.yahoo.com/',
-  'Cache-Control': 'no-cache',
+// Único listado de sitios a los que se puede llegar. key/en/nombre indican qué
+// secret se añade y dónde. Nunca se envía un secret a un host que no sea el suyo.
+const HOSTS_PERMITIDOS = {
+  'api.openweathermap.org':      { key: 'OWM_KEY',          en: 'query',  nombre: 'appid' },
+  'api.the-odds-api.com':        { key: 'ODDS_KEY',         en: 'query',  nombre: 'apiKey' },
+  'api.oddspapi.io':             { key: 'ODDSPAPI_KEY',     en: 'query',  nombre: 'apiKey' },
+  'api.odds-api.io':             { key: 'ODDS_API_IO_KEY',  en: 'query',  nombre: 'apiKey' },
+  'www.alphavantage.co':         { key: 'ALPHAVANTAGE_KEY', en: 'query',  nombre: 'apikey' },
+  'v3.football.api-sports.io':   { key: 'APISPORTS_KEY',    en: 'header', nombre: 'x-apisports-key' },
+  'api.football-data.org':       { key: 'FD_KEY',           en: 'header', nombre: 'X-Auth-Token' },
+  'finnhub.io':                  { key: 'FINNHUB_KEY',      en: 'header', nombre: 'X-Finnhub-Token' },
+  'api.groq.com':                { key: 'GROQ_KEY',         en: 'bearer', post: true },
+  'api.tavily.com':              { key: 'TAVILY_KEY',       en: 'bearer', post: true },
+  'api.tsfm.ai':                 { key: 'TSFM_API_KEY',     en: 'bearer', post: true },
+  // Públicos, sin key
+  'api.kraken.com':              {},
+  'www.okx.com':                 {},
+  'api.coingecko.com':           {},
+  'api.alternative.me':          {},
+  'gamma-api.polymarket.com':    {},
+  'www.thesportsdb.com':         {},
+  'api.mymemory.translated.net': {},
+  'api.clubelo.com':             { http: true }, // solo existe en http
 };
+
+const ID_VALIDO = /^[A-Za-z0-9_.:-]{1,100}$/;
+
+function jsonResp(obj, status) {
+  return new Response(JSON.stringify(obj), {
+    status: status || 200,
+    headers: { ...CORS_HEADERS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+  });
+}
+
+// Compara por hash para no filtrar el secret por tiempo de respuesta.
+async function secretoCoincide(recibido, esperado) {
+  if (!recibido || !esperado) return false;
+  const enc = new TextEncoder();
+  const [a, b] = await Promise.all([recibido, esperado].map(v => crypto.subtle.digest('SHA-256', enc.encode(v))));
+  const x = new Uint8Array(a), y = new Uint8Array(b);
+  let dif = 0;
+  for (let i = 0; i < x.length; i++) dif |= x[i] ^ y[i];
+  return dif === 0;
+}
 
 export default {
   async fetch(request, env, ctx) {
@@ -63,19 +90,18 @@ export default {
     const url      = new URL(request.url);
     const pathname = url.pathname;
 
-    // ── Keys (env secrets con fallback para wrangler dev) ──────────────────
-    const OWM_KEY           = env.OWM_KEY           || '49d3ba9ad419cb6b820cb5b348efa66e';
-    const ODDS_KEY          = env.ODDS_KEY           || '80e2cc925122c3aec2b46ba756ad0df1';
-    const APISPORTS_KEY     = env.APISPORTS_KEY      || '9718242f5c1a4e31e5a14622569d087c';
-    const FD_KEY            = env.FD_KEY             || 'b153b71ca08f4ae8bfe48f8f85f79014';
-    const GEMINI_KEY        = env.GEMINI_KEY         || '';
-    const GROQ_KEY          = env.GROQ_KEY           || '';
-    const TAVILY_KEY        = env.TAVILY_KEY         || '';
-    const ODDSPAPI_KEY      = env.ODDSPAPI_KEY       || '';
-    const ODDS_API_IO_KEY   = env.ODDS_API_IO_KEY    || '';
-    const RAPIDAPI_KEY      = env.RAPIDAPI_KEY       || '';
-    const FINNHUB_KEY       = env.FINNHUB_KEY        || '';
-    const ALPHAVANTAGE_KEY  = env.ALPHAVANTAGE_KEY   || '';
+    // ── Control de acceso ──────────────────────────────────────────────────
+    if (pathname === '/telegram/webhook') {
+      if (!await secretoCoincide(request.headers.get('X-Telegram-Bot-Api-Secret-Token'), env.TELEGRAM_WEBHOOK_SECRET)) {
+        return jsonResp({ error: 'No autorizado' }, 401);
+      }
+    } else {
+      if (!env.ACCESS_TOKEN) return jsonResp({ error: 'Falta configurar ACCESS_TOKEN en el Worker' }, 503);
+      if (!await secretoCoincide(request.headers.get('X-JCAHS-Key'), env.ACCESS_TOKEN)) {
+        return jsonResp({ error: 'No autorizado' }, 401);
+      }
+    }
+
     const TELEGRAM_BOT_TOKEN = env.TELEGRAM_BOT_TOKEN || '';
     const TELEGRAM_CHAT_ID   = env.TELEGRAM_CHAT_ID   || '1519036308';
 
@@ -136,6 +162,7 @@ export default {
         const data      = callbackQuery.data || '';
         const messageId = callbackQuery.message.message_id;
         const chatId    = callbackQuery.message.chat.id;
+        if (String(chatId) !== String(TELEGRAM_CHAT_ID)) return new Response('ok');
 
         if (data.startsWith('registrar_')) {
           const registroId      = data.replace('registrar_', '');
@@ -216,6 +243,9 @@ export default {
       }
       try {
         const { registroId, registro } = await request.json();
+        if (!ID_VALIDO.test(String(registroId)) || !registro || typeof registro !== 'object') {
+          return jsonResp({ error: 'Registro inválido' }, 400);
+        }
         await env.JCAHS_KV.put('pending_' + registroId, JSON.stringify(registro), { expirationTtl: 86400 * 7 });
         return new Response(JSON.stringify({ ok: true }), {
           headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
@@ -279,6 +309,7 @@ export default {
       }
       try {
         const { historial } = await request.json();
+        if (!Array.isArray(historial)) return jsonResp({ error: 'historial debe ser una lista' }, 400);
         await env.JCAHS_KV.put('backup_historial', JSON.stringify(historial), { expirationTtl: 86400 * 365 });
         return new Response(JSON.stringify({ ok: true, n: historial.length }), {
           headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
@@ -354,8 +385,6 @@ export default {
     // ══════════════════════════════════════════════════════════════════════
 
     const target   = url.searchParams.get('url');
-    const provider = url.searchParams.get('provider') || '';
-    const api      = url.searchParams.get('api') || '';
 
     // ── Telegram simple (legado) /?telegram=1&chat_id=...&text=... ─────────
     if (url.searchParams.get('telegram') === '1') {
@@ -364,10 +393,10 @@ export default {
           status: 500, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
         });
       }
-      const chatId = url.searchParams.get('chat_id') || '';
+      const chatId = TELEGRAM_CHAT_ID; // el chat_id recibido se ignora
       const text   = url.searchParams.get('text') || '';
       if (!chatId || !text) {
-        return new Response(JSON.stringify({ error: 'Missing chat_id or text' }), {
+        return new Response(JSON.stringify({ error: 'Missing text' }), {
           status: 400, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
         });
       }
@@ -407,65 +436,41 @@ export default {
       });
     }
 
-    if (api === 'owm') {
-      targetUrlObj.searchParams.set('appid', OWM_KEY);
-      targetUrl = targetUrlObj.toString();
+    const regla = Object.prototype.hasOwnProperty.call(HOSTS_PERMITIDOS, targetUrlObj.hostname)
+      ? HOSTS_PERMITIDOS[targetUrlObj.hostname] : null;
+    const protocoloOk = targetUrlObj.protocol === 'https:' || (regla && regla.http && targetUrlObj.protocol === 'http:');
+    if (!regla || !protocoloOk || targetUrlObj.port || targetUrlObj.username || targetUrlObj.password) {
+      return jsonResp({ error: 'Destino no permitido: ' + targetUrlObj.hostname }, 403);
     }
-    if (api === 'odds') {
-      targetUrlObj.searchParams.set('apiKey', ODDS_KEY);
-      targetUrl = targetUrlObj.toString();
-    }
-    if (api === 'gemini') {
-      targetUrlObj.searchParams.set('key', GEMINI_KEY);
-      targetUrl = targetUrlObj.toString();
-    }
-    if (api === 'oddspapi') {
-      targetUrlObj.searchParams.set('apiKey', ODDSPAPI_KEY);
-      targetUrl = targetUrlObj.toString();
-    }
-    if (api === 'oddsapio') {
-      targetUrlObj.searchParams.set('apiKey', ODDS_API_IO_KEY);
-      targetUrl = targetUrlObj.toString();
-    }
-    if (api === 'alphavantage' || targetUrlObj.hostname.includes('alphavantage.co')) {
-      targetUrlObj.searchParams.set('apikey', ALPHAVANTAGE_KEY);
-      targetUrl = targetUrlObj.toString();
+    if (request.method !== 'GET' && !(request.method === 'POST' && regla.post)) {
+      return jsonResp({ error: 'Método no permitido' }, 405);
     }
 
-    const reqHeaders = {};
-    if (provider === 'yahoo') {
-      Object.assign(reqHeaders, YAHOO_HEADERS);
-    } else if (api === 'oddspapi') {
-      reqHeaders['Accept'] = 'application/json';
-    } else {
-      reqHeaders['User-Agent'] = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
-      reqHeaders['Accept']     = 'application/json, text/plain, */*';
-      reqHeaders['Accept-Language'] = 'en-US,en;q=0.9';
+    const reqHeaders = {
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+      'Accept': 'application/json, text/plain, */*',
+      'Accept-Language': 'en-US,en;q=0.9',
+    };
+    if (request.method === 'POST') reqHeaders['Content-Type'] = 'application/json';
+    if (regla.key) {
+      const valor = env[regla.key];
+      if (!valor) return jsonResp({ error: 'Falta configurar ' + regla.key + ' en el Worker' }, 503);
+      if (regla.en === 'query')  targetUrlObj.searchParams.set(regla.nombre, valor);
+      if (regla.en === 'header') reqHeaders[regla.nombre] = valor;
+      if (regla.en === 'bearer') reqHeaders['Authorization'] = 'Bearer ' + valor;
     }
-
-    if (api === 'sportsapi')   reqHeaders['x-apisports-key'] = APISPORTS_KEY;
-    if (api === 'footballdata') reqHeaders['X-Auth-Token']    = FD_KEY;
-    if (api === 'groq')        reqHeaders['Authorization']    = 'Bearer ' + GROQ_KEY;
-    if (api === 'tavily')      reqHeaders['Authorization']    = 'Bearer ' + TAVILY_KEY;
-    if (api === 'rapidapi') {
-      reqHeaders['X-RapidAPI-Key']  = RAPIDAPI_KEY;
-      reqHeaders['X-RapidAPI-Host'] = url.searchParams.get('host') || '';
-    }
-    if (api === 'finnhub' || targetUrlObj.hostname.includes('finnhub.io')) {
-      reqHeaders['X-Finnhub-Token'] = FINNHUB_KEY;
-    }
-
-    const origAcceptEnc = request.headers.get('Accept-Encoding');
-    if (origAcceptEnc) reqHeaders['Accept-Encoding'] = origAcceptEnc;
 
     try {
-      const hasBody = request.method !== 'GET' && request.method !== 'HEAD';
-      const response = await fetch(targetUrl, {
-        method:  request.method,
-        headers: reqHeaders,
-        body:    hasBody ? request.body : undefined,
+      const response = await fetch(targetUrlObj.toString(), {
+        method:   request.method,
+        headers:  reqHeaders,
+        body:     request.method === 'POST' ? await request.text() : undefined,
+        redirect: 'manual', // una redirección podría llevar la key a otro host
         cf: { cacheTtl: 0, cacheEverything: false },
       });
+      if (response.status >= 300 && response.status < 400) {
+        return jsonResp({ error: 'El destino respondió con una redirección' }, 502);
+      }
       const body        = await response.text();
       const contentType = response.headers.get('Content-Type') || 'application/json';
       return new Response(body, {
@@ -473,10 +478,7 @@ export default {
         headers: { ...CORS_HEADERS, 'Content-Type': contentType, 'Cache-Control': 'no-store' },
       });
     } catch (err) {
-      return new Response(JSON.stringify({ error: err.message }), {
-        status: 502,
-        headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
-      });
+      return jsonResp({ error: 'No se pudo conectar con ' + targetUrlObj.hostname }, 502);
     }
   },
 
