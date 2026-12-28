@@ -154,7 +154,7 @@ function calcScore(sym) {
 
   // BUG 2 FIX: penalización −25 si señal 4H es alcista pero tendencia 1D es bajista
   const tendenciaBajista = ema20_1d !== null && ema50_1d !== null && ema20_1d < ema50_1d;
-  if (tendenciaBajista && score >= 60) {
+  if (tendenciaBajista && score >= UMBRAL_COMPRA) {
     score -= 25;
     razonesFail.push('Conflicto de timeframes — señal 4H alcista vs tendencia 1D bajista (−25 pts)');
   }
@@ -162,13 +162,17 @@ function calcScore(sym) {
 
   // Señal
   let senal, senalClass;
-  if (score >= 60) { senal = 'COMPRAR'; senalClass = 'badge-green'; }
+  if (score >= UMBRAL_COMPRA) {
+    // Sin prueba histórica superada no se recomienda comprar (ver js/core/config.js)
+    if (SENAL_CRIPTO_VALIDADA) { senal = 'COMPRAR'; senalClass = 'badge-green'; }
+    else                       { senal = 'NO ENTRAR'; senalClass = 'badge-warn'; }
+  }
   else if (score <= 25) { senal = 'VENDER'; senalClass = 'badge-red'; }
   else { senal = 'ESPERAR'; senalClass = 'badge-warn'; }
 
   // Color score
   let scoreColor;
-  if (score >= 60) scoreColor = 'var(--tertiary)';
+  if (score >= UMBRAL_COMPRA) scoreColor = SENAL_CRIPTO_VALIDADA ? 'var(--tertiary)' : 'var(--warning)';
   else if (score >= 35) scoreColor = 'var(--warning)';
   else scoreColor = 'var(--error)';
 

@@ -14,14 +14,15 @@
   body { overflow: auto !important; height: auto !important; }
 </style>
 <!-- JCAHS Core State & Config (deben ser los primeros) -->
-<script src="js/core/auth.js"></script>
-<script src="js/core/state.js"></script>
-<script src="js/core/config.js"></script>
+<script src="js/core/auth.js?v=20261227"></script>
+<script src="js/core/state.js?v=20261227"></script>
+<script src="js/core/config.js?v=20261227"></script>
 <!-- JCAHS Shared Modules v2 -->
-<script src="js/shared/math.js"></script>
-<script src="js/core/storage.js"></script>
-<script src="js/core/notifications.js"></script>
-<script src="js/core/api.js"></script>
+<script src="js/shared/math.js?v=20261227"></script>
+<script src="js/core/storage.js?v=20261227"></script>
+<script src="js/core/notifications.js?v=20261227"></script>
+<script src="js/core/api.js?v=20261227"></script>
+<script src="js/betting/reglas.js?v=20261227"></script>
 </head>
 <body class="page-historial">
 
@@ -327,13 +328,13 @@ function procesarPendientes() {
         pick:           p.pick    || '',
         stake_sugerido: null,
         casa_apuestas:  null,
-        cuota_manual:   p.cuotaPrograma || null,
-        stake_manual:   null,
+        cuota_manual:   p.cuotaReal || p.cuotaPrograma || null,
+        stake_manual:   p.montoApostado || null,
       },
       indicadores_sistema: {
         prob_real:      p.probReal != null ? Math.round(p.probReal * 10) / 10 : null,
         edge_calculado: p.edge     != null ? Math.round(p.edge     * 10) / 10 : null,
-        odd_pinnacle:   p.cuotaPrograma || null,
+        odd_pinnacle:   p.oddPinnacle || null,
         odd_bet365:     null,
         score_jcahs:    p.score    != null ? Math.round(p.score)          : null,
         filtros_mentor: null,
@@ -347,7 +348,7 @@ function procesarPendientes() {
       salida_real: {
         resultado:  'PENDIENTE',
         pnl_usd:    null,
-        odd_cierre: p.cuotaReal || null,
+        odd_cierre: null, // la completa aplicarCuotasCierre() cuando empieza el partido
         clv:        null,
       },
       postmortem: { sistema_acerto: null, notas: p.notas || '' },
@@ -1261,8 +1262,8 @@ function compararKelly() {
 document.addEventListener('DOMContentLoaded', function() {
   setTimeout(mcAutoLoad, 200);
   renderHistorialPolymarket();
-  sincronizarDesdeKV();
-  setInterval(sincronizarDesdeKV, 5 * 60 * 1000);
+  sincronizarDesdeKV().then(completarCierres);
+  setInterval(function() { sincronizarDesdeKV().then(completarCierres); }, 5 * 60 * 1000);
 });
 
 // ─── BACKUP AUTOMÁTICO EN KV ──────────────────────────────────
@@ -1295,6 +1296,13 @@ async function restaurarDesdeKV() {
     console.log('Historial restaurado desde KV backup:', backup.length, 'registros');
     renderTodo();
   } catch(e) {}
+}
+
+// ─── CUOTA DE CIERRE AUTOMÁTICA ───────────────────────────────
+function completarCierres() {
+  var lista = hapLeer();
+  var n = aplicarCuotasCierre(lista);
+  if (n > 0) { hapGuardar(lista); hap_renderAll(); console.log('Cuotas de cierre completadas:', n); }
 }
 
 // ─── SINCRONIZACIÓN DESDE KV (confirmados vía Telegram) ───────
