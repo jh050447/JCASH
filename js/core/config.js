@@ -8,6 +8,21 @@
 
 'use strict';
 
+// ─── INTERRUPTORES DE SEÑALES ────────────────────────────────
+// Apagados porque no superaron la prueba histórica (dic 2026). Encender uno solo
+// cuando su regla gane, tras comisiones, en datos que NO se usaron para crearla.
+//   Cripto:     COMPRAR ganó −0,23 % por operación (2.003 señales, 4 años, 8 monedas)
+//   Polymarket: acierto del 49-50 % (2 años, 8 monedas): igual que lanzar una moneda
+//   Múltiples:  nunca se probaron
+// odds-api.io: el plan gratis ya no incluye Bet365 (responde 403) y nunca se le pidió
+// Pinnacle. Cada carga gastaba 11 consultas sin poder dar ninguna apuesta.
+var ODDSAPIIO_ACTIVA = false;
+
+var SENAL_CRIPTO_VALIDADA = false;
+var POLYMARKET_VALIDADO   = false;
+var MULTIPLES_VALIDADAS   = false;
+var UMBRAL_COMPRA = 60;   // puntaje mínimo de la señal COMPRAR (Scanner y prueba histórica)
+
 const CONFIG = {
   // ─── Worker / Proxy ────────────────────────────────────────
   PROXY_URL:   'https://jcahs-proxy.jh050447.workers.dev/?url=',

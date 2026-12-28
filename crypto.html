@@ -9,18 +9,18 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/main.css">
 <!-- JCAHS Core State & Config (deben ser los primeros) -->
-<script src="js/core/auth.js"></script>
-<script src="js/core/state.js"></script>
-<script src="js/core/config.js"></script>
+<script src="js/core/auth.js?v=20261227"></script>
+<script src="js/core/state.js?v=20261227"></script>
+<script src="js/core/config.js?v=20261227"></script>
 <!-- JCAHS Shared Modules v2 -->
-<script src="js/shared/math.js"></script>
-<script src="js/core/storage.js"></script>
-<script src="js/core/notifications.js"></script>
+<script src="js/shared/math.js?v=20261227"></script>
+<script src="js/core/storage.js?v=20261227"></script>
+<script src="js/core/notifications.js?v=20261227"></script>
 <!-- JCAHS Crypto Modules -->
-<script src="js/crypto/indicators.js"></script>
-<script src="js/crypto/backtesting.js"></script>
-<script src="js/crypto/scanner.js"></script>
-<script src="js/core/api.js"></script>
+<script src="js/crypto/indicators.js?v=20261227"></script>
+<script src="js/crypto/backtesting.js?v=20261227"></script>
+<script src="js/crypto/scanner.js?v=20261227"></script>
+<script src="js/core/api.js?v=20261227"></script>
 </head>
 <body>
 
@@ -446,26 +446,18 @@
         <div class="sec-header">
           <div>
             <div class="sec-title">🔬 Backtesting Real</div>
-            <div class="sec-sub" id="bt-sub">720 velas OHLC reales de Kraken · SL/TP basados en ATR</div>
+            <div class="sec-sub" id="bt-sub">3 años de velas 4H de OKX · la misma fórmula del Scanner · comisiones incluidas</div>
           </div>
         </div>
 
         <div style="background:var(--warn-dim);border:1px solid rgba(255,217,102,0.25);border-radius:var(--radius);padding:10px 14px;margin-bottom:14px;font-size:12px;color:var(--warning);line-height:1.6;">
-          ⚠️ Resultados basados en señales históricas del sistema con datos reales de Kraken. Los resultados pasados no garantizan rentabilidad futura.
+          ⚠️ La primera vez descarga 3 años de precios y puede tardar un poco. Los resultados pasados no garantizan rentabilidad futura.
         </div>
 
         <!-- Motor real por token -->
         <div class="card" style="margin-bottom:14px;">
           <div class="card-title">Motor real — señales históricas del sistema</div>
-          <!-- Selector de Timeframe -->
-          <div style="margin-bottom:12px;">
-            <div style="font-size:11px;color:var(--text-3);margin-bottom:6px;letter-spacing:1px;text-transform:uppercase;">Timeframe de análisis</div>
-            <div style="display:flex;gap:8px;">
-              <button id="btn-tf-1h" onclick="setTFBacktest('1h')" class="btn btn-ghost btn-sm">1H · 30 días</button>
-              <button id="btn-tf-4h" onclick="setTFBacktest('4h')" class="btn btn-primary btn-sm">4H · 120 días ★</button>
-              <button id="btn-tf-1d" onclick="setTFBacktest('1d')" class="btn btn-ghost btn-sm">1D · 2 años</button>
-            </div>
-          </div>
+          <div style="font-size:12px;color:var(--text-3);margin-bottom:10px;">La señal COMPRAR se calcula con velas de 4 horas, por eso la prueba usa solo 4H.</div>
           <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
             <button class="btn btn-ghost btn-sm" onclick="btEjecutarToken('BTC')">▶ BTC</button>
             <button class="btn btn-ghost btn-sm" onclick="btEjecutarToken('ETH')">▶ ETH</button>
@@ -516,7 +508,7 @@
         </div>
 
         <div id="bt-results">
-          <div class="empty-state">Haz clic en "▶ BTC 4H" o "▶▶ Ejecutar todos" para analizar señales históricas reales.</div>
+          <div class="empty-state">Haz clic en "▶ BTC" o "▶▶ Todos" para probar la señal con datos históricos.</div>
         </div>
       </section>
 
@@ -525,7 +517,7 @@
         <div class="sec-header">
           <div>
             <div class="sec-title">🎯 Polymarket — Veredicto por Timeframe</div>
-            <div class="sec-sub">Confluencia real 1h/4h/1d vs Polymarket · Veredicto ejecutable con nivel de confianza</div>
+            <div class="sec-sub">Confluencia real 1h/4h/1d vs Polymarket · Solo información: veredictos apagados hasta demostrar ventaja</div>
           </div>
           <button class="btn btn-ghost btn-sm" onclick="renderPolymarket()">↺ Actualizar</button>
         </div>
@@ -1186,13 +1178,14 @@ function calcEstrategias() {
   }
 
   return {
-    swing: { activa: swingCandidatas.length > 0, candidatas: swingCandidatas,
+    swing: { activa: SENAL_CRIPTO_VALIDADA && swingCandidatas.length > 0, candidatas: swingCandidatas,
       masProxima: swingProximaSym ? { sym: swingProximaSym, rsi: swingProximaVal, distancia: swingProximaRsi } : null },
-    dca: { activa: dcaActivas === 3, condiciones: dcaCondiciones, numActivas: dcaActivas },
-    trend: { activa: !!tendenciaCruce, cruce: tendenciaCruce, ema20BTC: tendenciaEma20BTC, ema50BTC: tendenciaEma50BTC }
+    dca: { activa: SENAL_CRIPTO_VALIDADA && dcaActivas === 3, condiciones: dcaCondiciones, numActivas: dcaActivas },
+    trend: { activa: SENAL_CRIPTO_VALIDADA && !!tendenciaCruce, cruce: tendenciaCruce, ema20BTC: tendenciaEma20BTC, ema50BTC: tendenciaEma50BTC }
   };
 }
 
+const AVISO_NO_ENTRAR = '<div style="margin-bottom:10px;font-size:12px;color:var(--warning);line-height:1.5;">⛔ <b>NO ENTRAR</b> — instrucciones de compra apagadas: ninguna estrategia ha superado todavía la prueba histórica.</div>';
 function toggleEstr(el) { el.closest('.estr-card').classList.toggle('open'); }
 
 function _estrCard(titulo, emoji, estado, badge, body, abierta) {
@@ -1203,7 +1196,7 @@ function _estrCard(titulo, emoji, estado, badge, body, abierta) {
     '<span class="estr-badge ' + estado + '">' + escHtml(badge) + '</span>' +
     '<span class="estr-arrow">▼</span>' +
     '</div>' +
-    '<div class="estr-body">' + body + '</div>' +
+    '<div class="estr-body">' + (SENAL_CRIPTO_VALIDADA ? '' : AVISO_NO_ENTRAR) + body + '</div>' +
     '</div>';
 }
 
@@ -1261,7 +1254,7 @@ function renderEstrategias() {
           e.swing.candidatas.slice(1).map(x => x.sym + ' (RSI ' + fmt(x.rsi,1) + ')').join(', ') + '</div>';
       }
     } else {
-      body = '<div style="font-size:13px;color:var(--text-3);padding-bottom:8px;">Sin monedas en zona de entrada swing. Esperar RSI &lt; 35 y Score ≥ 60 en cualquiera de las 8 monedas.</div>';
+      body = '<div style="font-size:13px;color:var(--text-3);padding-bottom:8px;">Condición de la estrategia: RSI &lt; 35 y Score ≥ 60 en cualquiera de las 8 monedas.</div>';
       if (e.swing.masProxima) {
         body += '<div class="estr-hint"><b>' + e.swing.masProxima.sym + '</b> más cercano: RSI = <b style="font-family:var(--f-mono)">' + fmt(e.swing.masProxima.rsi, 1) + '</b>' +
           ' <span style="color:var(--text-3)">(faltan ' + fmt(e.swing.masProxima.distancia, 1) + ' puntos para señal)</span></div>';
@@ -1306,6 +1299,7 @@ function renderEstrategias() {
     if (!e.dca.activa) {
       body += '<div class="estr-hint">' + (n === 0
         ? 'Mercado no está en zona de pánico extremo. DCA no recomendado ahora.'
+        : n === 3 ? 'Se cumplen las 3 condiciones, pero esta estrategia aún no se ha probado con datos.'
         : 'Faltan ' + (3 - n) + ' condición' + (3 - n > 1 ? 'es' : '') + ' para activar DCA completo.') + '</div>';
     }
     el.innerHTML = _estrCard('DCA Inteligente', '📊', estado, badge, body, abierta);
@@ -1458,12 +1452,14 @@ function _expSR(nearSoporte, nearResist, sr) {
   return '';
 }
 function _expScore(score) {
+  if (score >= UMBRAL_COMPRA && !SENAL_CRIPTO_VALIDADA) return 'Varios indicadores coinciden, pero en 4 años de precios esta combinación no ganó dinero después de comisiones.';
   if (score >= 60) return 'Señal fuerte — múltiples indicadores apuntan a posible entrada. Stop Loss obligatorio antes de operar.';
   if (score >= 35) return 'Zona intermedia — esperar mejores condiciones. Sin señal clara de entrada.';
   return 'Más señales negativas que positivas — el sistema no recomienda entrar ahora.';
 }
 function _expSenal(senal) {
   if (senal === 'COMPRAR') return 'Los indicadores sugieren zona de entrada. Máximo 2% del capital, Stop Loss obligatorio.';
+  if (senal === 'NO ENTRAR') return 'No abrir operación: la señal COMPRAR está apagada hasta que supere la prueba histórica.';
   if (senal === 'VENDER') return 'No abrir nuevas posiciones. Si ya tienes cripto, considera proteger ganancias con Stop Loss.';
   return 'Sin zona clara de entrada ni de salida. Vigilar los indicadores.';
 }
@@ -1481,6 +1477,11 @@ function _expDiv(div4h, div1d) {
   if (div1d?.detectada) return 'Divergencia diaria: precio bajó pero RSI subió. Alta probabilidad de rebote — señal más confiable.';
   if (div4h?.detectada) return 'El precio bajó pero el RSI subió — los vendedores pierden fuerza. Señal más confiable que RSI solo.';
   return '';
+}
+
+// El puntaje no es una probabilidad: sin señal validada, el monto sugerido es 0
+function capitalSugerido(score) {
+  return SENAL_CRIPTO_VALIDADA ? calcKelly(score / 100, 2, 0.25) * STATE.capitalCrypto : 0;
 }
 
 function renderCoinCard(sym, elId) {
@@ -1525,7 +1526,7 @@ function renderCoinCard(sym, elId) {
   ).join('');
 
   // Kelly suggerido (prob = score/100, odd = 2 como por defecto)
-  const kellyCapital = calcKelly(datos.score / 100, 2, 0.25) * STATE.capitalCrypto;
+  const kellyCapital = capitalSugerido(datos.score);
   const kellyFmt = '$' + fmt(kellyCapital, 2);
 
   // Valores precalculados para el template (evita lógica compleja dentro del literal)
@@ -1689,7 +1690,7 @@ function renderScanner() {
 
   conSenal.forEach(c => {
     const capital = STATE.capitalCrypto;
-    const kelly = Math.max(0, (c.score / 100) * 0.02 * capital);
+    const kelly = SENAL_CRIPTO_VALIDADA ? Math.max(0, (c.score / 100) * 0.02 * capital) : 0;
     const entrada = c.precio || 0;
     const sl = entrada > 0 ? entrada * 0.95 : 0;
     const tp = entrada > 0 ? entrada * 1.10 : 0;
@@ -1715,7 +1716,7 @@ function renderScanner() {
         <div class="trade-col">
           <span class="trade-col-label">${tip('Capital sugerido', TIPS_CRYPTO.kelly)}</span>
           <span class="trade-col-val" style="color:var(--tertiary)">$${fmt(kelly, 2)}</span>
-          <span class="metric-exp">Arriesga este monto — es el 2% del capital, suficiente para aprender el sistema sin daño severo.</span>
+          <span class="metric-exp">${SENAL_CRIPTO_VALIDADA ? 'Arriesga este monto — es el 2% del capital, suficiente para aprender el sistema sin daño severo.' : 'NO ENTRAR: sin monto sugerido mientras la señal no supere la prueba.'}</span>
         </div>
         <div class="trade-col">
           <span class="trade-col-label">${tip('Stop Loss (−5%)', TIPS_CRYPTO.sl)}</span>
@@ -2359,6 +2360,7 @@ function construirContextoSATOSHI() {
 
   return 'MERCADO CRYPTO (' + new Date().toLocaleString('es-EC', { dateStyle: 'short', timeStyle: 'short' }) + '):\n' +
     lineas + '\n\n' +
+    (SENAL_CRIPTO_VALIDADA ? '' : 'AVISO: el Score NO superó la prueba histórica (4 años, 2.003 señales, −0,23% por operación tras comisiones). No lo uses como motivo para recomendar COMPRAR y dilo si te preguntan.\n\n') +
     'Fear & Greed: ' + (STATE.fng?.value ?? '—') + ' (' + (STATE.fng?.label ?? '—') + ')\n' +
     'Capital disponible: $' + fmt(STATE.capitalCrypto, 2) + '\n' +
     'Posiciones abiertas: ' + posStr + '\n' +
@@ -2593,13 +2595,12 @@ async function _enviarTgCrypto(a) {
     msg = '📉 <b>JCAHS — RSI Sobrevendido</b>\n\n' +
       '🪙 ' + sym + ': RSI ' + fmt(a.rsi, 1) + ' (sobrevendido)\n' +
       '💰 Precio: ' + fmtPrecio(p) + '\n' +
-      '⚠️ Vigilar para posible entrada';
+      'ℹ️ Solo informativo: no es una señal de compra';
   } else if (a.tipo === 'fngExtreme') {
     const fng = (STATE.fng && STATE.fng.value != null) ? STATE.fng.value : '—';
     msg = '😱 <b>JCAHS — Miedo Extremo</b>\n\n' +
       'Fear & Greed: ' + fng + ' (Miedo Extremo)\n' +
-      '📊 Posible zona de DCA para BTC/ETH\n' +
-      '💡 Verifica las 3 condiciones en DCA Hold';
+      'ℹ️ Solo informativo: no es una señal de compra';
   }
   if (msg) enviarAlertaTelegram(msg);
 }
@@ -2661,25 +2662,16 @@ async function generarMensajeCryptoTelegram(sym, datos) {
   const stats = btCache[statsKey];
 
   let seccionHistorica;
-  if (stats && stats.total >= 10) {
+  if (stats && stats.version === BT.VERSION && stats.total >= 10) {
     seccionHistorica = '\n💡 BASADO EN ' + stats.total + ' SEÑALES HISTÓRICAS REALES\n' +
       '🟢 Prob. alcanzar TP1: ' + stats.hitRateTP1 + '%\n' +
       '🔴 Prob. tocar SL: ' + stats.hitRateSL + '%\n' +
       '⏱ Tiempo promedio hasta resultado: ' + stats.tiempoPromedioTP1 + 'h';
   } else {
-    // Lanzar carga OKX en background para próximas alertas
-    cargarHistorialOKX(sym, '4h', 3).then(function(velas) {
-      if (velas && velas.length > 100) {
-        if (!STATE.ohlc[sym]) STATE.ohlc[sym] = {};
-        STATE.ohlc[sym]['4h_okx'] = velas;
-        const resultados = ejecutarBacktestingReal(sym, '4h');
-        if (resultados && resultados.length >= 5) {
-          const nuevasStats = calcularEstadisticasBacktest(resultados);
-          const btAct = (() => { try { return JSON.parse(localStorage.getItem('jcahs_backtest_resultados') || '{}'); } catch(e) { return {}; } })();
-          btAct[statsKey] = nuevasStats;
-          try { localStorage.setItem('jcahs_backtest_resultados', JSON.stringify(btAct)); } catch(e) {}
-        }
-      }
+    // Preparar la prueba en segundo plano para próximas alertas
+    prepararBacktest(sym).then(function(ok) {
+      const res = ok && ejecutarBacktestingReal(sym, '4h');
+      if (res && res.length) _btGuardar(sym, '4h', calcularEstadisticasBacktest(res));
     });
     seccionHistorica = '\n💡 DATOS HISTÓRICOS\n⏳ Cargando historial OKX... próximas alertas incluirán probabilidades reales';
   }
@@ -2716,6 +2708,7 @@ async function generarMensajeCryptoTelegram(sym, datos) {
 // Separado de keyA para que carga tardía de PM no bloquee el envío.
 // Corre si OHLC listo. Escribe claves pm_* en notificadas.
 function _verificarEdgesPolymarket(sym, notificadas, ahora) {
+  if (!POLYMARKET_VALIDADO) return; // NO ENTRAR: sin alertas ni registros automáticos
   var ohlcReady = STATE.ohlc && STATE.ohlc.BTC && STATE.ohlc.BTC['4h'] && STATE.ohlc.BTC['4h'].length > 0;
   if (!ohlcReady) return;
 
@@ -2821,7 +2814,7 @@ function verificarAlertasCrypto() {
 
   // Condición C: F&G global (una sola vez)
   if (fng != null && fng < 20 && !notificadas['GLOBAL_fngExtreme']) {
-    nuevas.push({ sym: 'GLOBAL', tipo: 'fngExtreme', titulo: '😱 Miedo extremo', desc: 'Fear & Greed = ' + fng + ' — zona DCA', rsi: null, score: null, ts: ahora });
+    nuevas.push({ sym: 'GLOBAL', tipo: 'fngExtreme', titulo: '😱 Miedo extremo', desc: 'Fear & Greed = ' + fng + ' (informativo)', rsi: null, score: null, ts: ahora });
     notificadas['GLOBAL_fngExtreme'] = ahora;
   }
 
@@ -2832,7 +2825,7 @@ function verificarAlertasCrypto() {
 
     // Condición A: score >= 70 — alerta de score (campanita + Telegram score)
     const keyA = sym + '_scoreAlto';
-    if (d.score >= 70 && !notificadas[keyA]) {
+    if (SENAL_CRIPTO_VALIDADA && d.score >= 70 && !notificadas[keyA]) {
       nuevas.push({ sym, tipo: 'scoreAlto', titulo: '⚡ Señal fuerte', desc: sym + ' Score ' + d.score + '/100', rsi: d.rsi4h, score: d.score, precio: p, ts: ahora });
       notificadas[keyA] = ahora;
     }
@@ -3169,6 +3162,7 @@ function explicarRuptura(datosTf) {
 // ajustar el stake por tamaño de edge; hoy el stake depende solo de la confianza.
 // mercado = objeto { precioUp, precioDown, ... } — se pasa directo (no via edgeInfo)
 // porque edgeInfo puede ser null cuando el edge es <5% pero igual queremos veredicto.
+// APAGADO (POLYMARKET_VALIDADO=false): medido en 2 años, acertó 49-50 %.
 // Confluencia construida con calcScoreValidadoActual (js/crypto/backtesting.js) —
 // el mismo motor de scoring que ejecutarBacktestingReal validó contra 720 velas
 // reales de Kraken. Reemplaza la confluencia de analizarConfluencia (que usaba
@@ -3329,7 +3323,7 @@ function _renderCortoplazoCards(data, tf) {
     // Caso 1: timeframe sin equivalente real en JCAHS (5min/15min)
     if (r && r.sinAnalisis) {
       return card.abre +
-        '<div style="color:#8892b0;font-size:11px;margin-bottom:8px;">JCAHS no tiene análisis de corto plazo (5min/15min)</div>' +
+        '<div style="color:#8892b0;font-size:11px;margin-bottom:8px;"><b style="color:#f5a623;">⛔ NO ENTRAR</b> — JCAHS no tiene análisis de 5 ni 15 minutos</div>' +
         card.cierra;
     }
 
@@ -3341,7 +3335,18 @@ function _renderCortoplazoCards(data, tf) {
     }
 
     // Caso 3+4 unificado: hay timeframe JCAHS real (1h/4h/diario) y datos disponibles
-    // → SIEMPRE mostrar veredicto firme (sin condición de edge mínimo), KPIs como respaldo.
+    // → sin validar: NO ENTRAR, sin dirección, probabilidad ni monto.
+    if (tfJCAHS && !POLYMARKET_VALIDADO) {
+      var dInfo = r && r.datosTf ? r.datosTf : (analizarConfluencia(sym) || {})[tfJCAHS];
+      var expInfo = dInfo && dInfo.disponible ? explicarRuptura(dInfo) : null;
+      return card.abre +
+        '<div style="background:#2e2a0d;border:2px solid #f5a623;border-radius:8px;padding:12px;margin-bottom:8px;text-align:left;">' +
+          '<div style="font-weight:800;font-size:18px;color:#f5a623;">⛔ NO ENTRAR</div>' +
+          '<div style="font-size:12px;color:#ccc;margin-top:4px;">Sin ventaja demostrada: en 2 años de datos la dirección que daba el programa acertó cerca del 50%, igual que una moneda.</div>' +
+        '</div>' +
+        (expInfo ? '<div style="color:#8892b0;font-size:12px;margin-bottom:8px;text-align:left;">Datos técnicos: ' + escHtml(expInfo.detalle) + '</div>' : '') +
+        card.cierra;
+    }
     if (tfJCAHS) {
       var dTf = r && r.datosTf ? r.datosTf : (function() {
         var conf = analizarConfluencia(sym);
@@ -3489,7 +3494,7 @@ function abrirModalSenal(sym) {
   const p = STATE.precios[sym];
   if (!d || !p) { alert('Datos no disponibles para ' + sym + '. Espera que carguen los klines.'); return; }
 
-  const kelly = calcKelly(d.score / 100, 2, 0.25) * STATE.capitalCrypto;
+  const kelly = capitalSugerido(d.score);
   _modalSenalData = {
     moneda: sym, precioEntrada: p,
     rsi4h: d.rsi4h, ema20: d.ema20_1d, ema50: d.ema50_1d,
@@ -5386,162 +5391,57 @@ function renderConfluencia(sym) {
 // ═══════════════════════════════════════════════════════════
 
 
-function _btRenderStats(sym, tf, stats) {
-  const tfLabel = tf === '4h' ? '4H' : '1D';
-  const ps = stats.porScore;
-  return '<div class="card" style="margin-bottom:10px;">' +
-    '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">' +
-    '<div style="font-size:14px;font-weight:700;color:' + (COIN_COLOR[sym]||'var(--tertiary)') + '">' + sym + ' — ' + tfLabel + '</div>' +
-    '<div style="font-size:11px;color:var(--text-3);">' + stats.total + ' señales históricas</div>' +
-    '</div>' +
-    '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px;">' +
-    '<div style="background:rgba(78,222,163,0.08);border-radius:var(--radius);padding:8px;text-align:center;">' +
-    '<div style="font-family:var(--f-mono);font-size:18px;font-weight:700;color:var(--tertiary);">' + stats.hitRateTP1 + '%</div>' +
-    '<div style="font-size:10px;color:var(--text-3);">Hit Rate TP1</div></div>' +
-    '<div style="background:rgba(255,217,102,0.08);border-radius:var(--radius);padding:8px;text-align:center;">' +
-    '<div style="font-family:var(--f-mono);font-size:18px;font-weight:700;color:var(--warning);">' + stats.hitRateTP2 + '%</div>' +
-    '<div style="font-size:10px;color:var(--text-3);">Hit Rate TP2</div></div>' +
-    '<div style="background:rgba(255,100,100,0.08);border-radius:var(--radius);padding:8px;text-align:center;">' +
-    '<div style="font-family:var(--f-mono);font-size:18px;font-weight:700;color:var(--error);">' + stats.hitRateSL + '%</div>' +
-    '<div style="font-size:10px;color:var(--text-3);">Hit Rate SL</div></div>' +
-    '</div>' +
-    '<div style="font-size:12px;color:var(--text-2);line-height:1.8;">' +
-    '⏱ Tiempo promedio hasta TP1: <b>' + stats.tiempoPromedioTP1 + 'h</b><br>' +
-    '🛑 SL promedio basado en ATR: <b>' + stats.pctSLPromedio + '%</b> · ' +
-    '🎯 TP1 promedio: <b>+' + stats.pctTP1Promedio + '%</b> · ' +
-    '🎯 TP2 promedio: <b>+' + stats.pctTP2Promedio + '%</b>' +
-    '</div>' +
-    (stats.total > 0 ? '<div style="margin-top:8px;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;">' +
-    Object.entries(ps).map(([lbl, v]) =>
-      '<div style="background:var(--surface-2);border-radius:6px;padding:6px 8px;font-size:12px;">' +
-      '<span style="font-family:var(--f-mono);color:var(--text-2);">Score ' + lbl + ':</span> ' +
-      v.n + ' señales → <b style="color:' + (v.hitRate >= 60 ? 'var(--tertiary)' : v.hitRate >= 45 ? 'var(--warning)' : 'var(--error)') + '">' + v.hitRate + '% hit</b>' +
-      '</div>'
-    ).join('') + '</div>' : '') +
-    '</div>';
+function _btGuardar(sym, tf, stats) {
+  if (!stats) return;
+  Object.assign(stats, { sym, tf, fechaEjecucion: new Date().toISOString() });
+  try {
+    const bt = JSON.parse(localStorage.getItem('jcahs_backtest_resultados') || '{}');
+    // Los resultados de la fórmula antigua eran incorrectos: se descartan
+    Object.keys(bt).forEach(k => { if (bt[k]?.version !== BT.VERSION) delete bt[k]; });
+    bt[sym + '_' + tf] = stats;
+    localStorage.setItem('jcahs_backtest_resultados', JSON.stringify(bt));
+  } catch (e) { console.warn('Backtest no guardado:', e.message); }
 }
 
-window.backtestTF = window.backtestTF || '4h';
-
-function setTFBacktest(tf) {
-  window.backtestTF = tf;
-  ['1h','4h','1d'].forEach(t => {
-    const btn = qs('btn-tf-' + t);
-    if (!btn) return;
-    btn.className = t === tf ? 'btn btn-primary btn-sm' : 'btn btn-ghost btn-sm';
-  });
-  // Limpiar resultados anteriores y mostrar TF activo
-  const el = qs('bt-results');
-  if (el) el.innerHTML = '<p style="text-align:center;padding:20px;color:var(--text-3);">Timeframe seleccionado: <b style="color:var(--tertiary)">' + tf.toUpperCase() + '</b> — Selecciona un token para ejecutar</p>';
-}
-
-
-async function btEjecutarToken(sym) {
-  const tf = window.backtestTF || '4h';
-  console.log('🔄 Ejecutando backtesting:', sym, tf, '| window.backtestTF:', window.backtestTF);
-  const barra = qs('bt-barra'), progreso = qs('bt-progreso'), txt = qs('bt-progreso-txt');
-  const el = qs('bt-results');
-  if (!el) return;
-
-  // Fix 4: cargar datos si faltan (especialmente importante para 1H y 1D)
-  if (!STATE.ohlc?.[sym]?.[tf] || STATE.ohlc[sym][tf].length < 100) {
-    if (progreso) { progreso.style.display = ''; if (barra) barra.style.width = '5%'; if (txt) txt.textContent = 'Cargando datos ' + tf.toUpperCase() + ' para ' + sym + '...'; }
-    el.innerHTML = '<div class="empty-state">⏳ Cargando velas ' + tf.toUpperCase() + ' para ' + sym + '...</div>';
-    try { await cargarOHLCMultiTF(sym); } catch(e) { console.warn('cargarOHLCMultiTF:', e); }
-  }
-
-  const candles = STATE.ohlc?.[sym]?.[tf] || [];
-  if (candles.length < 100) {
-    el.innerHTML = '<div class="empty-state" style="color:var(--warning)">Datos insuficientes para ' + sym + ' ' + tf.toUpperCase() + '. Actualiza primero desde el Panel.</div>';
-    if (progreso) { progreso.style.display = 'none'; }
-    return;
-  }
-
-  if (progreso) { progreso.style.display = ''; if (barra) barra.style.width = '10%'; if (txt) txt.textContent = 'Analizando ' + sym + ' ' + tf.toUpperCase() + '...'; }
-  el.innerHTML = '<div class="empty-state">⏳ Ejecutando backtesting real para ' + sym + ' ' + tf.toUpperCase() + '...</div>';
-
-  setTimeout(function() {
-    const res = ejecutarBacktestingReal(sym, tf);
-    if (progreso) { if (barra) barra.style.width = '100%'; if (txt) txt.textContent = 'Completado — ' + sym + ' ' + tf.toUpperCase(); }
-    if (!res || res.length === 0) {
-      el.innerHTML = '<div class="empty-state" style="color:var(--warning)">Sin señales suficientes para ' + sym + ' ' + tf.toUpperCase() + ' en el período disponible.</div>';
-      if (progreso) setTimeout(function() { progreso.style.display = 'none'; }, 2000);
-      return;
-    }
-    const statsCalculadas = calcularEstadisticasBacktest(res);
-    statsCalculadas.sym = sym;
-    statsCalculadas.tf  = tf;
-    statsCalculadas.fechaEjecucion = new Date().toISOString();
-    const claveGuardado = sym + '_' + tf;
-
-    try {
-      const bt = JSON.parse(localStorage.getItem('jcahs_backtest_resultados') || '{}');
-      // Migrar claves legacy (sin sufijo _TF) al formato nuevo
-      ['BTC','ETH','SOL','XRP','ADA','AVAX','DOT','LINK'].forEach(function(s) {
-        if (bt[s] && !bt[s + '_4h']) { bt[s + '_4h'] = bt[s]; delete bt[s]; }
-      });
-      bt[claveGuardado] = statsCalculadas;
-      if (bt[sym]) delete bt[sym]; // eliminar clave legacy sin sufijo si existe
-      console.log('✅ Guardando como:', claveGuardado, '| Stats:', JSON.stringify(statsCalculadas).length, 'bytes');
-      localStorage.setItem('jcahs_backtest_resultados', JSON.stringify(bt));
-      console.log('✅ localStorage actualizado. Claves:', Object.keys(bt));
-    } catch(e) {
-      console.error('❌ Error localStorage:', e.message);
-    }
-    el.innerHTML = generarStorytellingBacktest(sym, tf, statsCalculadas);
-    if (progreso) setTimeout(function() { progreso.style.display = 'none'; }, 2000);
-  }, 0);
-}
-
-function btEjecutarTodos() {
-  const syms = ['BTC', 'ETH', 'SOL', 'XRP', 'ADA', 'AVAX', 'DOT', 'LINK'];
+async function _btCorrer(syms) {
   const el = qs('bt-results'), barra = qs('bt-barra'), progreso = qs('bt-progreso'), txt = qs('bt-progreso-txt');
-  if (!el) return;
-  if (progreso) { progreso.style.display = ''; if (barra) barra.style.width = '0%'; if (txt) txt.textContent = 'Iniciando análisis de todos los tokens...'; }
-  el.innerHTML = '<div class="empty-state">⏳ Ejecutando backtesting en todos los tokens...</div>';
-
-  const resultadosFinales = {};
-  let idx = 0;
-
-  function procesarSiguiente() {
-    if (idx >= syms.length) {
-      // Merge con datos existentes — no sobreescribir resultados de otros TF
+  if (!el || window._btEnCurso) return;
+  window._btEnCurso = true;
+  if (progreso) progreso.style.display = '';
+  el.innerHTML = '';
+  try {
+    for (let i = 0; i < syms.length; i++) {
+      const sym = syms[i];
+      if (barra) barra.style.width = Math.round((i + 0.3) / syms.length * 100) + '%';
+      if (txt) txt.textContent = 'Descargando y probando ' + sym + ' (' + (i + 1) + '/' + syms.length + ')...';
+      let html;
       try {
-        const existing = JSON.parse(localStorage.getItem('jcahs_backtest_resultados') || '{}');
-        const merged = Object.assign({}, existing, resultadosFinales);
-        localStorage.setItem('jcahs_backtest_resultados', JSON.stringify(merged));
-        console.log('✅ btEjecutarTodos guardado. Claves:', Object.keys(merged));
-      } catch(e) { console.error('❌ localStorage btEjecutarTodos:', e.message); }
-      // Mostrar solo los resultados de esta ejecución (con clave TF)
-      const html = Object.entries(resultadosFinales).map(([clave, st]) => {
-        const sym = st.sym || clave.split('_')[0];
-        const tf  = st.tf  || clave.split('_')[1] || '4h';
-        return generarStorytellingBacktest(sym, tf, st);
-      }).join('');
-      el.innerHTML = html || '<div class="empty-state">Sin señales suficientes en ningún token.</div>';
-      if (progreso) { if (barra) barra.style.width = '100%'; if (txt) txt.textContent = 'Análisis completado — ' + Object.keys(resultadosFinales).length + ' tokens.'; setTimeout(() => progreso.style.display = 'none', 2000); }
-      return;
-    }
-    const sym = syms[idx];
-    const pct = Math.round((idx / syms.length) * 100);
-    if (barra) barra.style.width = pct + '%';
-    if (txt) txt.textContent = 'Analizando ' + sym + ' (' + (idx + 1) + '/' + syms.length + ')...';
-    idx++;
-    setTimeout(function() {
-      const tfTodos = window.backtestTF || '4h';
-      const res = ejecutarBacktestingReal(sym, tfTodos);
-      if (res && res.length > 0) {
-        const stats = calcularEstadisticasBacktest(res);
-        stats.sym = sym; stats.tf = tfTodos; stats.fechaEjecucion = new Date().toISOString();
-        const clave = sym + '_' + tfTodos; // clave con sufijo TF
-        resultadosFinales[clave] = stats;
-        if (resultadosFinales[sym]) delete resultadosFinales[sym]; // limpiar legacy
+        const listo = await prepararBacktest(sym);
+        await new Promise(r => setTimeout(r, 0)); // deja pintar la barra
+        const res = listo ? ejecutarBacktestingReal(sym, '4h') : null;
+        if (!res) html = '<div class="empty-state" style="color:var(--warning)">' + sym + ': no se pudieron descargar datos suficientes. Inténtalo de nuevo.</div>';
+        else if (!res.length) html = '<div class="empty-state">' + sym + ': la señal no apareció en este período.</div>';
+        else {
+          const stats = calcularEstadisticasBacktest(res);
+          _btGuardar(sym, '4h', stats);
+          html = generarStorytellingBacktest(sym, '4h', stats);
+        }
+      } catch (e) {
+        console.error('Backtest', sym, e);
+        html = '<div class="empty-state" style="color:var(--error)">' + sym + ': error al calcular la prueba.</div>';
       }
-      procesarSiguiente();
-    }, 0);
+      el.insertAdjacentHTML('beforeend', html);
+    }
+    if (barra) barra.style.width = '100%';
+    if (txt) txt.textContent = 'Completado';
+  } finally {
+    window._btEnCurso = false;
+    if (progreso) setTimeout(() => { if (!window._btEnCurso) progreso.style.display = 'none'; }, 2000);
   }
-  procesarSiguiente();
 }
+
+function btEjecutarToken(sym) { return _btCorrer([sym]); }
+function btEjecutarTodos() { return _btCorrer(['BTC', 'ETH', 'SOL', 'XRP', 'ADA', 'AVAX', 'DOT', 'LINK']); }
 
 // Close alert panel on outside click
 document.addEventListener('click', function(e) {
